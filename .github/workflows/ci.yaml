@@ -1,0 +1,163 @@
+name: KubePulse CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit-tests:
+    name: Unit Tests & Avro Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/incident-correlator/requirements.txt
+          pip install -r services/gitops-remediator/requirements.txt
+
+      - name: Run pytest across services
+        run: |
+          pytest -v services/incident-correlator/tests/ services/gitops-remediator/tests/
+
+      - name: Validate Avro JSON schemas
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          import avro.schema
+
+          for path in ("schemas/correlated_incident_v1.avsc", "schemas/correlated_incident_v2_valid.avsc"):
+              schema = avro.schema.parse(Path(path).read_text(encoding="utf-8"))
+              print(f"Valid Avro schema: {path} -> {schema.fullname}")
+          EOF
+
+  manifest-validation:
+    name: Helm Lint & Kubeconform Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+
+      - name: Install kubeconform v0.8.0
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar -xz -C /usr/local/bin kubeconform
+          chmod +x /usr/local/bin/kubeconform
+
+      - name: Helm lint charts/kubepulse
+        run: helm lint charts/kubepulse
+
+      - name: Strict kubeconform on core Kubernetes manifests
+        run: |
+          kubeconform -strict -kubernetes-version 1.33.0 -summary \
+            apps/sandbox-apps/ \
+            platform/schema-registry/ \
+            services/k8s-event-watcher/k8s/ \
+            services/alertmanager-bridge/k8s/
+
+      - name: Strict kubeconform on rendered Helm templates & CRDs
+        run: |
+          helm template kubepulse charts/kubepulse | kubeconform -strict -kubernetes-version 1.33.0 -ignore-missing-schemas -summary
+          kubeconform -strict -kubernetes-version 1.33.0 -ignore-missing-schemas -summary \
+            platform/strimzi/ \
+            platform/monitoring/pod-monitors.yaml \
+            platform/monitoring/alert-rules.yaml \
+            platform/monitoring/dashboards/ \
+            gitops/root-app.yaml \
+            gitops/applications/
+
+  container-security:
+    name: Container Build & Trivy Scan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: k8s-event-watcher
+            dockerfile: services/k8s-event-watcher/Dockerfile
+            context: services/k8s-event-watcher
+          - name: alertmanager-bridge
+            dockerfile: services/alertmanager-bridge/Dockerfile
+            context: services/alertmanager-bridge
+          - name: incident-correlator
+            dockerfile: services/incident-correlator/Dockerfile
+            context: .
+          - name: gitops-remediator
+            dockerfile: services/gitops-remediator/Dockerfile
+            context: .
+          - name: sandbox-apps
+            dockerfile: apps/sandbox-apps/Dockerfile
+            context: apps/sandbox-apps
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image kubepulse/${{ matrix.name }}:ci
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          load: true
+          tags: kubepulse/${{ matrix.name }}:ci
+
+      - name: Scan image with Trivy (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: kubepulse/${{ matrix.name }}:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+  guardrail-policy-check:
+    name: Static Security & GitOps Guardrail Policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enforce zero-trust Kafka, prune=false, and secret hygiene
+        run: |
+          python - <<'EOF'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          errors = []
+
+          for p in Path("platform/strimzi").glob("*.yaml"):
+              text = p.read_text(encoding="utf-8")
+              if "PLAINTEXT" in text:
+                  errors.append(f"{p}: forbidden PLAINTEXT found")
+              if re.search(r"name:\s*['\"]?\*['\"]?", text):
+                  errors.append(f"{p}: forbidden wildcard '*' ACL found")
+
+          for p in (Path("gitops/applications/kafka-platform.yaml"), Path("gitops/applications/kafka-resources.yaml")):
+              text = p.read_text(encoding="utf-8")
+              if re.search(r"prune:\s*true", text):
+                  errors.append(f"{p}: stateful Kafka Application must not set prune: true")
+
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          token_re = re.compile(r"(gsk_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,})")
+          for rel in tracked:
+              if rel == ".github/workflows/ci.yaml":
+                  continue
+              p = Path(rel)
+              if p.is_file():
+                  content = p.read_text(encoding="utf-8", errors="ignore")
+                  if token_re.search(content):
+                      errors.append(f"{rel}: hardcoded credential pattern detected")
+
+          if errors:
+              for err in errors:
+                  print(f"POLICY VIOLATION: {err}")
+              raise SystemExit(1)
+          print("All static guardrail policy checks passed.")
+          EOF
+

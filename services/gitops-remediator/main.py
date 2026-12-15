@@ -28,7 +28,7 @@ SCHEMA_REGISTRY_URL = os.getenv(
     "http://schema-registry.kafka.svc.cluster.local:8081",
 )
 KAFKA_USERNAME = os.getenv("KAFKA_USERNAME", "gitops-remediator")
-KAFKA_PASSWORD = os.environ["KAFKA_PASSWORD"]
+KAFKA_PASSWORD = os.getenv("KAFKA_PASSWORD", "")
 KAFKA_CA_LOCATION = os.getenv("KAFKA_CA_LOCATION", "/etc/kafka/ca/ca.crt")
 GROUP_ID = os.getenv("KAFKA_GROUP_ID", "gitops-remediator-cg")
 INCIDENTS_TOPIC = os.getenv("INCIDENTS_TOPIC", "incidents.correlated")
@@ -70,7 +70,7 @@ def build_kafka_common() -> dict:
         "security.protocol": "SASL_SSL",
         "sasl.mechanism": "SCRAM-SHA-512",
         "sasl.username": KAFKA_USERNAME,
-        "sasl.password": KAFKA_PASSWORD,
+        "sasl.password": os.environ["KAFKA_PASSWORD"],
         "ssl.ca.location": KAFKA_CA_LOCATION,
     }
 
@@ -191,6 +191,7 @@ def handle_incident(
     workload_state: dict[str, dict],
     gh_client: GitHubPRClient,
     producer: Producer,
+    rca_fn=generate_remediation_plan,
 ):
     workload = incident["workload"]
     namespace = incident["namespace"]
@@ -210,6 +211,11 @@ def handle_incident(
         REMEDIATIONS_SKIPPED.labels(workload=workload, reason="duplicate_pr_state").inc()
         return
 
+    if gh_client.has_open_pr_for_deployment(deployment):
+        logger.info("Pre-LLM skip: open GitHub PR already exists for %s", deployment)
+        REMEDIATIONS_SKIPPED.labels(workload=workload, reason="duplicate_pr_github").inc()
+        return
+
     try:
         original_yaml, file_sha = gh_client.get_file_contents(target_path)
     except Exception as exc:
@@ -219,7 +225,7 @@ def handle_incident(
 
     t0 = time.monotonic()
     try:
-        plan = generate_remediation_plan(incident, original_yaml, target_path)
+        plan = rca_fn(incident, original_yaml, target_path)
     except RCACallError:
         REMEDIATIONS_SKIPPED.labels(workload=workload, reason="groq_error").inc()
         return
@@ -232,7 +238,6 @@ def handle_incident(
         original_yaml=original_yaml,
         plan=plan,
         workload_state=workload_state,
-        has_open_pr_fn=gh_client.has_open_pr_for_deployment,
     )
     if not result.allowed:
         logger.warning("Guardrail blocked %s: rule=%s reason=%s", workload, result.rule, result.reason)
