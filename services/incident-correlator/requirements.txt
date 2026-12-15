@@ -1,0 +1,4 @@
+confluent-kafka[avro,schemaregistry]==2.6.1
+prometheus-client==0.21.0
+pytest==8.3.4
+

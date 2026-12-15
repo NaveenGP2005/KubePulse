@@ -1,0 +1,28 @@
+incidentCorrelator:
+  replicas: 2
+  image:
+    repository: kubepulse/incident-correlator
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  terminationGracePeriodSeconds: 30
+  service:
+    port: 8000
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+  config:
+    correlationWindowSec: "60"
+    correlationDebounceSec: "20"
+    incidentCooldownSec: "120"
+    kafkaBootstrapServers: "kubepulse-kafka-kafka-bootstrap.kafka.svc.cluster.local:9093"
+    schemaRegistryUrl: "http://schema-registry.kafka.svc.cluster.local:8081"
+    kafkaUsername: "incident-correlator"
+    kafkaGroupId: "incident-correlator-cg"
+    incidentsTopic: "incidents.correlated"
+    stateTopic: "cluster.workload-state"
+    dlqTopic: "telemetry.dlq"
+

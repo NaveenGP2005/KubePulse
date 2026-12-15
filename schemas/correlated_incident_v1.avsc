@@ -1,0 +1,21 @@
+{
+  "type": "record",
+  "name": "CorrelatedIncident",
+  "namespace": "com.kubepulse.events",
+  "fields": [
+    {"name": "incident_id", "type": "string"},
+    {"name": "workload", "type": "string"},
+    {"name": "namespace", "type": "string"},
+    {"name": "deployment", "type": "string"},
+    {"name": "failure_type", "type": "string"},
+    {"name": "severity", "type": "string"},
+    {"name": "signal_count", "type": "int"},
+    {"name": "sources", "type": {"type": "array", "items": "string"}},
+    {"name": "k8s_reasons", "type": {"type": "array", "items": "string"}},
+    {"name": "sample_error_logs", "type": {"type": "array", "items": "string"}},
+    {"name": "alert_names", "type": {"type": "array", "items": "string"}},
+    {"name": "first_seen_ms", "type": "long"},
+    {"name": "correlated_at_ms", "type": "long"}
+  ]
+}
+

@@ -12,7 +12,8 @@ spec:
     targetRevision: main
     path: platform/monitoring
     directory:
-      include: "{pod-monitors.yaml,alert-rules.yaml}"
+      recurse: true
+      include: "{pod-monitors.yaml,alert-rules.yaml,dashboards/kubepulse-dashboard.yaml}"
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

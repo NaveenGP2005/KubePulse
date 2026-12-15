@@ -40,3 +40,16 @@ spec:
             summary: "Sandbox pod CrashLoopBackOff"
             description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is in CrashLoopBackOff."
 
+    - name: kubepulse.correlator
+      rules:
+        - alert: KubePulseDLQSpike
+          expr: increase(kubepulse_dlq_messages_total[5m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+            namespace: kafka
+            workload: incident-correlator
+          annotations:
+            summary: "KubePulse DLQ messages detected"
+            description: "Malformed or unprocessable telemetry routed to telemetry.dlq in the last 5 minutes."
+
