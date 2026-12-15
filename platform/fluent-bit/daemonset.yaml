@@ -39,7 +39,7 @@ spec:
           image: cr.fluentbit.io/fluent/fluent-bit:3.2
           args:
             - -c
-            - /fluent-bit/rendered/fluent-bit.yaml
+            - /fluent-bit/etc/fluent-bit.yaml
           env:
             - name: KAFKA_PASSWORD
               valueFrom:
