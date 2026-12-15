@@ -37,10 +37,10 @@ spec:
           resources:
             requests:
               cpu: 25m
-              memory: 32Mi
+              memory: 64Mi
             limits:
               cpu: 100m
-              memory: 64Mi
+              memory: 128Mi
 ---
 apiVersion: v1
 kind: Service
@@ -57,4 +57,3 @@ spec:
     - name: http
       port: 8080
       targetPort: 8080
-
