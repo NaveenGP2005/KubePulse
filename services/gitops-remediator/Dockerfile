@@ -1,13 +1,18 @@
+FROM golang:alpine AS kubeconform-builder
+ARG KUBECONFORM_VERSION=v0.8.0
+RUN apk add --no-cache git \
+    && git clone --depth 1 --branch ${KUBECONFORM_VERSION} https://github.com/yannh/kubeconform.git /src \
+    && cd /src \
+    && go get golang.org/x/text@latest \
+    && go mod tidy \
+    && go mod vendor \
+    && CGO_ENABLED=0 go build -o /go/bin/kubeconform ./cmd/kubeconform
+
 FROM python:3.11-slim AS builder
 
-ARG KUBECONFORM_VERSION=v0.8.0
 WORKDIR /build
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl tar ca-certificates \
-    && curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
-       | tar -xz -C /usr/local/bin kubeconform \
-    && chmod +x /usr/local/bin/kubeconform \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=kubeconform-builder /go/bin/kubeconform /usr/local/bin/kubeconform
 
 COPY apps/sandbox-apps/leaky-worker.yaml /tmp/leaky-worker.yaml
 RUN mkdir -p /opt/kubeconform-cache \
@@ -19,6 +24,9 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:3.11-slim
 
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip uninstall -y setuptools wheel pip || true
 RUN useradd --create-home --uid 10001 --shell /sbin/nologin appuser
 WORKDIR /app
 
