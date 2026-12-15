@@ -1,0 +1,276 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: k8s-event-watcher
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: k8s.events
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: cluster
+        operations:
+          - IdempotentWrite
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: fluent-bit
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: k8s.error-logs
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: cluster
+        operations:
+          - IdempotentWrite
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: alertmanager-bridge
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: k8s.alerts
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: cluster
+        operations:
+          - IdempotentWrite
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: incident-correlator
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: k8s.events
+          patternType: literal
+        operations:
+          - Read
+          - Describe
+      - resource:
+          type: topic
+          name: k8s.error-logs
+          patternType: literal
+        operations:
+          - Read
+          - Describe
+      - resource:
+          type: topic
+          name: k8s.alerts
+          patternType: literal
+        operations:
+          - Read
+          - Describe
+      - resource:
+          type: group
+          name: incident-correlator-cg
+          patternType: literal
+        operations:
+          - Read
+      - resource:
+          type: topic
+          name: incidents.correlated
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: topic
+          name: cluster.workload-state
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: topic
+          name: telemetry.dlq
+          patternType: literal
+        operations:
+          - Write
+          - Describe
+      - resource:
+          type: cluster
+        operations:
+          - IdempotentWrite
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: gitops-remediator
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: incidents.correlated
+          patternType: literal
+        operations:
+          - Read
+          - Describe
+      - resource:
+          type: topic
+          name: cluster.workload-state
+          patternType: literal
+        operations:
+          - Read
+          - Write
+          - Describe
+      - resource:
+          type: group
+          name: gitops-remediator-cg
+          patternType: literal
+        operations:
+          - Read
+      - resource:
+          type: cluster
+        operations:
+          - IdempotentWrite
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: schema-registry
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: _schemas
+          patternType: literal
+        operations:
+          - Read
+          - Write
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: group
+          name: schema-registry
+          patternType: literal
+        operations:
+          - Read
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: kubepulse-ops
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  authentication:
+    type: scram-sha-512
+  authorization:
+    type: simple
+    acls:
+      - resource:
+          type: topic
+          name: k8s.events
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: k8s.error-logs
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: k8s.alerts
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: incidents.correlated
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: cluster.workload-state
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: telemetry.dlq
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: topic
+          name: _schemas
+          patternType: literal
+        operations:
+          - Describe
+          - DescribeConfigs
+      - resource:
+          type: cluster
+        operations:
+          - Describe
+

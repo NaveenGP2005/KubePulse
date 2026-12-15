@@ -1,0 +1,99 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: k8s.events
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: k8s.error-logs
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: k8s.alerts
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: incidents.correlated
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: cluster.workload-state
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 6
+  replicas: 3
+  config:
+    cleanup.policy: compact
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: telemetry.dlq
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  partitions: 3
+  replicas: 3
+  config:
+    cleanup.policy: delete
+    min.insync.replicas: 2
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaTopic
+metadata:
+  name: internal-schemas
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  topicName: _schemas
+  partitions: 1
+  replicas: 3
+  config:
+    cleanup.policy: compact
+    min.insync.replicas: 2
+

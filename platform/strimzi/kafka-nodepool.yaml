@@ -1,0 +1,27 @@
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: dual-role
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: kubepulse-kafka
+spec:
+  replicas: 3
+  roles:
+    - controller
+    - broker
+  storage:
+    type: persistent-claim
+    size: 2Gi
+    deleteClaim: false
+  jvmOptions:
+    "-Xms": "256m"
+    "-Xmx": "384m"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 448Mi
+    limits:
+      cpu: 750m
+      memory: 640Mi
+
