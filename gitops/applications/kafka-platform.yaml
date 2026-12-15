@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kafka-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/NaveenGP2005/KubePulse.git
+      targetRevision: main
+      path: platform/strimzi
+      directory:
+        include: "{kafka-nodepool.yaml,kafka-cluster.yaml}"
+    - repoURL: https://github.com/NaveenGP2005/KubePulse.git
+      targetRevision: main
+      path: platform/schema-registry
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kafka
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+

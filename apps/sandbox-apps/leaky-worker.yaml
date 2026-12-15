@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: leaky-worker
+  namespace: sandbox-apps
+  labels:
+    app: leaky-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: leaky-worker
+  template:
+    metadata:
+      labels:
+        app: leaky-worker
+    spec:
+      containers:
+        - name: leaky-worker
+          image: kubepulse/sandbox-apps:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: leaky-worker
+  namespace: sandbox-apps
+  labels:
+    app: leaky-worker
+spec:
+  type: ClusterIP
+  selector:
+    app: leaky-worker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+

@@ -1,0 +1,4 @@
+kubernetes==31.0.0
+confluent-kafka==2.6.1
+prometheus-client==0.21.0
+

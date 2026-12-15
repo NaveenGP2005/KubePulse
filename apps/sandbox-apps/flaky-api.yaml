@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flaky-api
+  namespace: sandbox-apps
+  labels:
+    app: flaky-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flaky-api
+  template:
+    metadata:
+      labels:
+        app: flaky-api
+    spec:
+      containers:
+        - name: flaky-api
+          image: kubepulse/sandbox-apps:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flaky-api
+  namespace: sandbox-apps
+  labels:
+    app: flaky-api
+spec:
+  type: ClusterIP
+  selector:
+    app: flaky-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+

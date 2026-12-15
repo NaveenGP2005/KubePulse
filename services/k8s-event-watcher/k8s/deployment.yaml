@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-event-watcher
+  namespace: kafka
+  labels:
+    app: k8s-event-watcher
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-event-watcher
+  template:
+    metadata:
+      labels:
+        app: k8s-event-watcher
+    spec:
+      serviceAccountName: k8s-event-watcher
+      containers:
+        - name: k8s-event-watcher
+          image: kubepulse/k8s-event-watcher:0.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TARGET_NAMESPACE
+              value: sandbox-apps
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kubepulse-kafka-kafka-bootstrap.kafka.svc.cluster.local:9093
+            - name: KAFKA_TOPIC
+              value: k8s.events
+            - name: KAFKA_USERNAME
+              value: k8s-event-watcher
+            - name: KAFKA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: k8s-event-watcher
+                  key: password
+            - name: KAFKA_CA_LOCATION
+              value: /etc/kafka/ca/ca.crt
+          ports:
+            - name: http
+              containerPort: 8000
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: kafka-ca
+              mountPath: /etc/kafka/ca
+              readOnly: true
+      volumes:
+        - name: kafka-ca
+          secret:
+            secretName: kubepulse-kafka-cluster-ca-cert
+            items:
+              - key: ca.crt
+                path: ca.crt
+

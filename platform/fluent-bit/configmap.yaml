@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: kafka
+data:
+  parsers.conf: |
+    [PARSER]
+        Name        cri
+        Format      regex
+        Regex       ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<message>.*)$
+        Time_Key    time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L%z
+        Time_Keep   On
+
+  enrich_key.lua: |
+    function set_kafka_key(tag, timestamp, record)
+        local k8s = record["kubernetes"]
+        local ns = "sandbox-apps"
+        local workload = "unknown"
+
+        if k8s ~= nil then
+            if k8s["namespace_name"] ~= nil and k8s["namespace_name"] ~= "" then
+                ns = k8s["namespace_name"]
+            end
+            if k8s["labels"] ~= nil and k8s["labels"]["app"] ~= nil and k8s["labels"]["app"] ~= "" then
+                workload = k8s["labels"]["app"]
+            elseif k8s["container_name"] ~= nil and k8s["container_name"] ~= "" then
+                workload = k8s["container_name"]
+            end
+        end
+
+        record["kafka_key"] = ns .. "/" .. workload
+        return 1, timestamp, record
+    end
+
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush         1
+        Log_Level     info
+        Daemon        off
+        Parsers_File  /fluent-bit/etc/parsers.conf
+        HTTP_Server   On
+        HTTP_Listen   0.0.0.0
+        HTTP_Port     2020
+
+    [INPUT]
+        Name              tail
+        Tag               kube.*
+        Path              /var/log/containers/*_sandbox-apps_*.log
+        Parser            cri
+        DB                /tmp/flb_sandbox.db
+        Mem_Buf_Limit     10MB
+        Skip_Long_Lines   On
+        Refresh_Interval  5
+
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Kube_URL            https://kubernetes.default.svc:443
+        Kube_CA_File        /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        Kube_Token_File     /var/run/secrets/kubernetes.io/serviceaccount/token
+        Kube_Tag_Prefix     kube.var.log.containers.
+        Merge_Log           On
+        Keep_Log            On
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+
+    [FILTER]
+        Name   grep
+        Match  kube.*
+        Regex  message (ERROR|Exception|Traceback|OOM|MemoryError|FATAL)
+
+    [FILTER]
+        Name    lua
+        Match   kube.*
+        script  /fluent-bit/etc/enrich_key.lua
+        call    set_kafka_key
+
+    [OUTPUT]
+        Name                         kafka
+        Match                        kube.*
+        Brokers                      kubepulse-kafka-kafka-bootstrap.kafka.svc.cluster.local:9093
+        Topics                       k8s.error-logs
+        Format                       json
+        Message_Key_Field            kafka_key
+        rdkafka.security.protocol    SASL_SSL
+        rdkafka.sasl.mechanism       SCRAM-SHA-512
+        rdkafka.sasl.username        fluent-bit
+        rdkafka.sasl.password        ${KAFKA_PASSWORD}
+        rdkafka.ssl.ca.location      /etc/kafka/ca/ca.crt
+        rdkafka.acks                 all
+        rdkafka.enable.idempotence   true
+        rdkafka.partitioner          murmur2_random
+

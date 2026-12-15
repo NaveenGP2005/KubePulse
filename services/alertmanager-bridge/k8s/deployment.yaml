@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager-bridge
+  namespace: kafka
+  labels:
+    app: alertmanager-bridge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alertmanager-bridge
+  template:
+    metadata:
+      labels:
+        app: alertmanager-bridge
+    spec:
+      containers:
+        - name: alertmanager-bridge
+          image: kubepulse/alertmanager-bridge:0.1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: kubepulse-kafka-kafka-bootstrap.kafka.svc.cluster.local:9093
+            - name: KAFKA_TOPIC
+              value: k8s.alerts
+            - name: KAFKA_USERNAME
+              value: alertmanager-bridge
+            - name: KAFKA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: alertmanager-bridge
+                  key: password
+            - name: KAFKA_CA_LOCATION
+              value: /etc/kafka/ca/ca.crt
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: kafka-ca
+              mountPath: /etc/kafka/ca
+              readOnly: true
+      volumes:
+        - name: kafka-ca
+          secret:
+            secretName: kubepulse-kafka-cluster-ca-cert
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager-bridge
+  namespace: kafka
+  labels:
+    app: alertmanager-bridge
+spec:
+  type: ClusterIP
+  selector:
+    app: alertmanager-bridge
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+

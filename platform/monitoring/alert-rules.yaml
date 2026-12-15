@@ -1,0 +1,42 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kubepulse-alerts
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: kubepulse
+spec:
+  groups:
+    - name: kubepulse.kafka
+      rules:
+        - alert: KafkaUnderReplicatedPartitions
+          expr: sum(kafka_cluster_partition_underreplicated) > 0
+          for: 30s
+          labels:
+            severity: critical
+            namespace: kafka
+            workload: kubepulse-kafka
+          annotations:
+            summary: "Kafka has under-replicated partitions"
+            description: "One or more partitions in kubepulse-kafka have been under-replicated for >30s."
+
+    - name: kubepulse.sandbox
+      rules:
+        - alert: SandboxPodOOMKilled
+          expr: kube_pod_container_status_last_terminated_reason{namespace="sandbox-apps",reason="OOMKilled"} == 1
+          for: 10s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Sandbox pod OOMKilled"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} was OOMKilled."
+
+        - alert: SandboxPodCrashLooping
+          expr: kube_pod_container_status_waiting_reason{namespace="sandbox-apps",reason="CrashLoopBackOff"} == 1
+          for: 15s
+          labels:
+            severity: critical
+          annotations:
+            summary: "Sandbox pod CrashLoopBackOff"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is in CrashLoopBackOff."
+
