@@ -1,0 +1,7 @@
+confluent-kafka[avro,schemaregistry]==2.6.1
+openai==1.57.4
+PyGithub==2.5.0
+PyYAML==6.0.2
+prometheus-client==0.21.0
+pytest==8.3.4
+

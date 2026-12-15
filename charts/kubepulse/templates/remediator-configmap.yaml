@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitops-remediator-config
+  labels:
+    app: gitops-remediator
+data:
+  GITHUB_REPO: {{ .Values.gitopsRemediator.config.githubRepo | quote }}
+  GROQ_MODEL: {{ .Values.gitopsRemediator.config.groqModel | quote }}
+  DRY_RUN: {{ .Values.gitopsRemediator.config.dryRun | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.gitopsRemediator.config.kafkaBootstrapServers | quote }}
+  SCHEMA_REGISTRY_URL: {{ .Values.gitopsRemediator.config.schemaRegistryUrl | quote }}
+  KAFKA_USERNAME: {{ .Values.gitopsRemediator.config.kafkaUsername | quote }}
+  KAFKA_GROUP_ID: {{ .Values.gitopsRemediator.config.kafkaGroupId | quote }}
+  INCIDENTS_TOPIC: {{ .Values.gitopsRemediator.config.incidentsTopic | quote }}
+  STATE_TOPIC: {{ .Values.gitopsRemediator.config.stateTopic | quote }}
+  KAFKA_CA_LOCATION: "/etc/kafka/ca/ca.crt"
+

@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-remediator
+  labels:
+    app: gitops-remediator
+spec:
+  replicas: {{ .Values.gitopsRemediator.replicas }}
+  selector:
+    matchLabels:
+      app: gitops-remediator
+  template:
+    metadata:
+      labels:
+        app: gitops-remediator
+    spec:
+      terminationGracePeriodSeconds: {{ .Values.gitopsRemediator.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: gitops-remediator
+          image: "{{ .Values.gitopsRemediator.image.repository }}:{{ .Values.gitopsRemediator.image.tag }}"
+          imagePullPolicy: {{ .Values.gitopsRemediator.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          envFrom:
+            - configMapRef:
+                name: gitops-remediator-config
+          env:
+            - name: KAFKA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gitops-remediator
+                  key: password
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gitops-remediator-secrets
+                  key: GROQ_API_KEY
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: gitops-remediator-secrets
+                  key: GITHUB_TOKEN
+          ports:
+            - name: http
+              containerPort: {{ .Values.gitopsRemediator.service.port }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.gitopsRemediator.resources | nindent 12 }}
+          volumeMounts:
+            - name: kafka-ca
+              mountPath: /etc/kafka/ca
+              readOnly: true
+      volumes:
+        - name: kafka-ca
+          secret:
+            secretName: kubepulse-kafka-cluster-ca-cert
+            items:
+              - key: ca.crt
+                path: ca.crt
+

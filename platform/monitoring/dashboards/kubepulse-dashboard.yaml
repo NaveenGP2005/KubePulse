@@ -78,6 +78,44 @@ data:
               "refId": "A"
             }
           ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "PRs Opened (GitOps Remediation)",
+          "gridPos": {"h": 8, "w": 8, "x": 0, "y": 14},
+          "targets": [
+            {
+              "expr": "sum by (workload, failure_type) (increase(kubepulse_prs_opened_total[1h]))",
+              "legendFormat": "{{workload}} ({{failure_type}})",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Guardrail Rejections",
+          "gridPos": {"h": 8, "w": 8, "x": 8, "y": 14},
+          "targets": [
+            {
+              "expr": "sum by (workload, rule) (increase(kubepulse_guardrail_rejections_total[1h]))",
+              "legendFormat": "{{workload}} ({{rule}})",
+              "refId": "A"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "stat",
+          "title": "MTTR (seconds)",
+          "gridPos": {"h": 8, "w": 8, "x": 16, "y": 14},
+          "targets": [
+            {
+              "expr": "sum(kubepulse_mttr_seconds_sum) / clamp_min(sum(kubepulse_mttr_seconds_count), 1)",
+              "refId": "A"
+            }
+          ]
         }
       ]
     }

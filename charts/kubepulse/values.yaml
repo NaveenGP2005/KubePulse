@@ -26,3 +26,30 @@ incidentCorrelator:
     stateTopic: "cluster.workload-state"
     dlqTopic: "telemetry.dlq"
 
+gitopsRemediator:
+  replicas: 1
+  image:
+    repository: kubepulse/gitops-remediator
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  terminationGracePeriodSeconds: 30
+  service:
+    port: 8001
+  resources:
+    requests:
+      cpu: 50m
+      memory: 96Mi
+    limits:
+      cpu: 250m
+      memory: 192Mi
+  config:
+    githubRepo: "NaveenGP2005/KubePulse"
+    groqModel: "openai/gpt-oss-20b"
+    dryRun: "false"
+    kafkaBootstrapServers: "kubepulse-kafka-kafka-bootstrap.kafka.svc.cluster.local:9093"
+    schemaRegistryUrl: "http://schema-registry.kafka.svc.cluster.local:8081"
+    kafkaUsername: "gitops-remediator"
+    kafkaGroupId: "gitops-remediator-cg"
+    incidentsTopic: "incidents.correlated"
+    stateTopic: "cluster.workload-state"
+
