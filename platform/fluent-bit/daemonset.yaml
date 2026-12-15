@@ -18,6 +18,9 @@ spec:
       containers:
         - name: fluent-bit
           image: cr.fluentbit.io/fluent/fluent-bit:3.2
+          args:
+            - -c
+            - /fluent-bit/etc/fluent-bit.yaml
           env:
             - name: KAFKA_PASSWORD
               valueFrom:
@@ -58,6 +61,9 @@ spec:
             - name: kafka-ca
               mountPath: /etc/kafka/ca
               readOnly: true
+            - name: kafka-auth
+              mountPath: /etc/kafka/auth
+              readOnly: true
       volumes:
         - name: varlogcontainers
           hostPath:
@@ -74,4 +80,10 @@ spec:
             items:
               - key: ca.crt
                 path: ca.crt
+        - name: kafka-auth
+          secret:
+            secretName: fluent-bit
+            items:
+              - key: password
+                path: password
 

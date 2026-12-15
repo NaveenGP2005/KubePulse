@@ -274,4 +274,16 @@ spec:
           type: cluster
         operations:
           - Describe
+      - resource:
+          type: group
+          name: incident-correlator-cg
+          patternType: literal
+        operations:
+          - Describe
+      - resource:
+          type: group
+          name: gitops-remediator-cg
+          patternType: literal
+        operations:
+          - Describe
 

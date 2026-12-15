@@ -70,7 +70,7 @@ class CorrelationEngine:
         self.debounce_ms = debounce_sec * 1000
         self.cooldown_ms = cooldown_sec * 1000
         self.buffers: dict[str, WorkloadBuffer] = {}
-        self.cooldowns: dict[tuple[str, str], int] = {}
+        self.cooldowns: dict[str, int] = {}
 
     @staticmethod
     def _parse_payload(source_topic: str, raw_bytes: Optional[bytes]) -> dict:
@@ -149,8 +149,11 @@ class CorrelationEngine:
         )
         failure_type = classify_failure_type(reason_hint)
 
-        if self._in_cooldown(workload, failure_type, now_ms):
+        if self._in_cooldown(workload, now_ms):
             return ProcessResult(workload=workload, collapsed=True)
+
+        if failure_type == "Unknown" and workload not in self.buffers:
+            return ProcessResult(workload=workload)
 
         buf = self.buffers.get(workload)
         if buf is None or (now_ms - buf.first_seen_ms) > self.window_ms:
@@ -204,7 +207,10 @@ class CorrelationEngine:
             if buf is None:
                 continue
             primary_type = pick_primary_failure_type(buf.failure_types)
-            if self._in_cooldown(wl, primary_type, now_ms):
+            if primary_type == "Unknown":
+                self.buffers.pop(wl, None)
+                continue
+            if self._in_cooldown(wl, now_ms):
                 self.buffers.pop(wl, None)
                 results.append(ProcessResult(workload=wl, collapsed=True))
                 continue
@@ -212,21 +218,19 @@ class CorrelationEngine:
             results.append(ProcessResult(workload=wl, incident=incident, state=state))
         return results
 
-    def _in_cooldown(self, workload: str, failure_type: str, now_ms: int) -> bool:
-        expires_at = self.cooldowns.get((workload, failure_type), 0)
+    def _in_cooldown(self, workload: str, now_ms: int) -> bool:
+        expires_at = self.cooldowns.get(workload, 0)
         return now_ms < expires_at
 
     def _clear_workload_cooldown(self, workload: str) -> None:
-        keys = [k for k in self.cooldowns if k[0] == workload]
-        for k in keys:
-            self.cooldowns.pop(k, None)
+        self.cooldowns.pop(workload, None)
 
     def _finalize_buffer(self, workload: str, now_ms: int) -> tuple[dict, dict]:
         buf = self.buffers.pop(workload)
         primary_type = pick_primary_failure_type(buf.failure_types)
         severity = "CRITICAL" if "CRITICAL" in buf.severities or primary_type in ("OOMKilled", "CrashLoopBackOff") else "WARNING"
         incident_id = str(uuid.uuid4())
-        self.cooldowns[(workload, primary_type)] = now_ms + self.cooldown_ms
+        self.cooldowns[workload] = now_ms + self.cooldown_ms
 
         incident = {
             "incident_id": incident_id,

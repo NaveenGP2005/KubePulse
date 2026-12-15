@@ -114,3 +114,41 @@ def test_resolved_alert_emits_recovered_state():
     assert resolved.state["status"] == "RECOVERED"
     assert resolved.state["workload"] == "sandbox-apps/leaky-worker"
 
+
+def test_unclassified_event_does_not_overwrite_open_incident():
+    engine = CorrelationEngine(window_sec=60, debounce_sec=20, cooldown_sec=120)
+    t0 = 1_700_000_000_000
+
+    # Standalone unclassified event should not emit an Unknown incident
+    info_only = engine.process_message(
+        TOPIC_EVENTS,
+        "sandbox-apps/leaky-worker",
+        json.dumps({"reason": "Killing", "message": "Stopping container"}).encode(),
+        now_ms=t0,
+    )
+    assert info_only.incident is None
+    assert engine.flush_due(now_ms=t0 + 25_000) == []
+
+    # Real OOMKilled incident opens
+    engine.process_message(
+        TOPIC_EVENTS,
+        "sandbox-apps/leaky-worker",
+        json.dumps({"reason": "OOMKilling"}).encode(),
+        now_ms=t0 + 30_000,
+    )
+    due = engine.flush_due(now_ms=t0 + 55_000)
+    assert len(due) == 1
+    assert due[0].incident["failure_type"] == "OOMKilled"
+
+    # Subsequent unclassified event during cooldown is collapsed and never overwrites OOMKilled
+    post_oom = engine.process_message(
+        TOPIC_EVENTS,
+        "sandbox-apps/leaky-worker",
+        json.dumps({"reason": "Killing", "message": "Stopping container"}).encode(),
+        now_ms=t0 + 60_000,
+    )
+    assert post_oom.collapsed is True
+    assert post_oom.incident is None
+    assert post_oom.state is None
+    assert engine.flush_due(now_ms=t0 + 85_000) == []
+
