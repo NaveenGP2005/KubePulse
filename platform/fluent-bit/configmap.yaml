@@ -84,7 +84,7 @@ data:
           rdkafka.security.protocol: SASL_SSL
           rdkafka.sasl.mechanism: SCRAM-SHA-512
           rdkafka.sasl.username: fluent-bit
-          rdkafka.sasl.password: ${KAFKA_PASSWORD}
+          rdkafka.sasl.password: __KAFKA_PASSWORD__
           rdkafka.ssl.ca.location: /etc/kafka/ca/ca.crt
           rdkafka.acks: all
           rdkafka.enable.idempotence: true
