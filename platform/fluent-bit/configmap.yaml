@@ -35,10 +35,6 @@ data:
     end
 
   fluent-bit.yaml: |
-    env:
-      - name: KAFKA_PASSWORD
-        uri: file:///etc/kafka/auth/password
-
     service:
       flush: 1
       log_level: info
