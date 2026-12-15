@@ -6,7 +6,7 @@ metadata:
   labels:
     app: flaky-api
 spec:
-  replicas: 1
+  replicas: invalid_string
   selector:
     matchLabels:
       app: flaky-api
@@ -58,3 +58,5 @@ spec:
       port: 8080
       targetPort: 8080
 
+
+# broken field test
