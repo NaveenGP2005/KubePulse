@@ -36,7 +36,8 @@ spec:
               readOnly: true
       containers:
         - name: fluent-bit
-          image: cr.fluentbit.io/fluent/fluent-bit:3.2
+          image: cr.fluentbit.io/fluent/fluent-bit:4.0.4
+          imagePullPolicy: IfNotPresent
           args:
             - -c
             - /fluent-bit/etc/fluent-bit.yaml
